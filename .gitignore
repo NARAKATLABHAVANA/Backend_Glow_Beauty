@@ -1,0 +1,20 @@
+# Build artifacts
+target/
+*.jar
+*.war
+*.class
+
+# Local environment secrets & runtime files
+.env
+*.env.local
+data/
+uploads/
+
+# IDE, OS & tooling temporary files
+.github/modernize/
+.idea/
+.vscode/
+*.iml
+*.log
+.DS_Store
+Thumbs.db
