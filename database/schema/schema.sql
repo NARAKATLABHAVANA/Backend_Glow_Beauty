@@ -1,14 +1,14 @@
 -- ============================================================================
 -- Glow Beauty Store - Complete MySQL 8.0 / TiDB Cloud Database Schema
 -- Compatible with MySQL 8.0, MySQL 8.4, and TiDB Cloud Serverless
--- Total Tables: 15 (Database: glow_beauty_store)
+-- Total Tables: 15 (Database: `glow-beauty`)
 -- ============================================================================
 
-CREATE DATABASE IF NOT EXISTS glow_beauty_store
+CREATE DATABASE IF NOT EXISTS `glow-beauty`
     CHARACTER SET utf8mb4
     COLLATE utf8mb4_unicode_ci;
 
-USE glow_beauty_store;
+USE `glow-beauty`;
 
 -- 1. Users (Customers & Administrators)
 CREATE TABLE IF NOT EXISTS users (

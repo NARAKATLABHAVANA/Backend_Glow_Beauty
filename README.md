@@ -1,6 +1,6 @@
 # Glow Beauty Store — Spring Boot Backend
 
-Java 21 + Spring Boot 3.3.5 REST API backed by **MySQL 8 / TiDB Cloud** (`glow_beauty_store`).
+Java 21 + Spring Boot 3.3.5 REST API backed by **MySQL 8 / TiDB Cloud** (`glow-beauty`).
 
 ## Key Features
 - JWT Authentication (separate Customer & Admin login flows) + BCrypt hashing.

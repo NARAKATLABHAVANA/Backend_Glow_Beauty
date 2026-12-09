@@ -13,7 +13,7 @@ services:
       - key: DB_PORT
         value: "4000"
       - key: DB_NAME
-        value: glow_beauty_store
+        value: glow-beauty
       - key: DB_USER
         sync: false
       - key: DB_PASSWORD

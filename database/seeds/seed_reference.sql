@@ -3,7 +3,7 @@
 -- Safe idempotent inserts (INSERT IGNORE) matching DataInitializer.java
 -- ============================================================================
 
-USE glow_beauty_store;
+USE `glow-beauty`;
 
 -- 1. Seed 7 Beauty Categories
 INSERT IGNORE INTO categories (slug, name, icon, description, active, display_order) VALUES

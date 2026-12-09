@@ -1,14 +1,14 @@
 -- ============================================================================
 -- Glow Beauty Store - All-In-One MySQL 8 & TiDB Cloud SQL Setup Script
--- Creates database `glow_beauty_store`, all 15 tables, and initial seed data.
+-- Creates database `glow-beauty`, all 15 tables, and initial seed data.
 -- Safe to run in MySQL Workbench, mysql CLI, or TiDB Cloud SQL Editor.
 -- ============================================================================
 
-CREATE DATABASE IF NOT EXISTS glow_beauty_store
+CREATE DATABASE IF NOT EXISTS `glow-beauty`
     CHARACTER SET utf8mb4
     COLLATE utf8mb4_unicode_ci;
 
-USE glow_beauty_store;
+USE `glow-beauty`;
 
 -- 1. Users
 CREATE TABLE IF NOT EXISTS users (
