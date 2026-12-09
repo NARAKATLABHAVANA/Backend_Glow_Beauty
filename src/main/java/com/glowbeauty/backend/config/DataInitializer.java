@@ -349,16 +349,18 @@ public class DataInitializer implements CommandLineRunner {
 
     private void seedAdminAccount() {
         if (adminEmail == null || adminEmail.isBlank() || adminPassword == null || adminPassword.isBlank()) {
+            log.warn("ADMIN_EMAIL or ADMIN_PASSWORD is not configured; skipping administrator account initialization.");
             return;
         }
         String normalizedEmail = adminEmail.trim().toLowerCase();
+        String trimmedPassword = adminPassword.trim();
         User admin = userRepository.findByEmailIgnoreCase(normalizedEmail).orElseGet(User::new);
         admin.setFullName(adminName.trim());
         admin.setEmail(normalizedEmail);
         String digits = adminPhone.replaceAll("\\D", "");
         if (digits.length() > 10) digits = digits.substring(digits.length() - 10);
         admin.setPhone("+91" + (digits.length() == 10 ? digits : "9000000000"));
-        admin.setPasswordHash(passwordEncoder.encode(adminPassword));
+        admin.setPasswordHash(passwordEncoder.encode(trimmedPassword));
         admin.setRole("ADMIN");
         admin.setEmailVerified(true);
         admin.setActive(true);

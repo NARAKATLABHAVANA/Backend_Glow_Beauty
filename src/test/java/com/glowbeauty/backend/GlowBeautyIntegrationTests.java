@@ -333,6 +333,49 @@ class GlowBeautyIntegrationTests {
         verify(emailService, times(3)).sendHtmlEmail(eq("aarti@glowtest.com"), anyString(), anyString());
     }
 
+    @Test
+    void adminLoginValidatesCredentialsAndAuthorizesAllAdminEndpoints() throws Exception {
+        // Wrong password must return 401 with exact message
+        mockMvc.perform(post("/api/auth/admin/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"admin@glowtest.com\",\"password\":\"WrongPassword123\"}"))
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.message").value("Invalid administrator credentials."));
+
+        // Unknown email must return 401
+        mockMvc.perform(post("/api/auth/admin/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"unknown-admin@glowtest.com\",\"password\":\"AdminPass@123\"}"))
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.message").value("Invalid administrator credentials."));
+
+        // Case-insensitive admin email with valid password succeeds
+        MvcResult loginRes = mockMvc.perform(post("/api/auth/admin/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"ADMIN@glowtest.com\",\"password\":\"AdminPass@123\"}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.token", not(emptyString())))
+            .andExpect(jsonPath("$.user.role").value("ADMIN"))
+            .andReturn();
+
+        String adminToken = objectMapper.readTree(loginRes.getResponse().getContentAsString()).get("token").asText();
+
+        for (String endpoint : List.of(
+            "/api/auth/me",
+            "/api/admin/overview",
+            "/api/admin/analytics",
+            "/api/admin/users",
+            "/api/admin/categories",
+            "/api/admin/orders",
+            "/api/admin/reviews",
+            "/api/admin/coupons",
+            "/api/admin/settings"
+        )) {
+            mockMvc.perform(get(endpoint).header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk());
+        }
+    }
+
     private String extractOtpFromHtml(String html) {
         Matcher m = Pattern.compile(">(\\d{6})<").matcher(html);
         assertTrue(m.find(), "Expected 6-digit OTP in email HTML");
