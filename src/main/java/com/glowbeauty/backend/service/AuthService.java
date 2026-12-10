@@ -198,14 +198,6 @@ public class AuthService {
             throw new ApiException(HttpStatus.FORBIDDEN, "Your account has been deactivated. Contact customer support.");
         }
 
-        if (!user.isEmailVerified()) {
-            throw new ApiException(
-                HttpStatus.FORBIDDEN,
-                "Please verify your email address with the OTP sent to your inbox before logging in.",
-                "EMAIL_NOT_VERIFIED"
-            );
-        }
-
         String token = tokenService.generateToken(user);
         return new AuthResponse(
             token,

@@ -109,11 +109,12 @@ class GlowBeautyIntegrationTests {
         verify(emailService, times(1)).sendHtmlEmail(eq("priya@glowtest.com"), anyString(), htmlCap.capture());
         String regOtp = extractOtpFromHtml(htmlCap.getValue());
 
+        // Email + Password login must work directly without forcing OTP verification first
         mockMvc.perform(post("/api/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":\"priya@glowtest.com\",\"password\":\"secret123\"}"))
-            .andExpect(status().isForbidden())
-            .andExpect(jsonPath("$.code").value("EMAIL_NOT_VERIFIED"));
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.token", not(emptyString())));
 
         mockMvc.perform(post("/api/auth/resend-otp")
                 .contentType(MediaType.APPLICATION_JSON)
