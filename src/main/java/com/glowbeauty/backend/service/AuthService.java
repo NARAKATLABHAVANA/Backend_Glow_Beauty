@@ -214,6 +214,75 @@ public class AuthService {
         );
     }
 
+    @Transactional
+    public OtpStatusResponse requestLoginOtp(ResendOtpRequest request) {
+        String normalizedEmail = request.email().trim().toLowerCase();
+        User user = userRepository.findByEmailIgnoreCase(normalizedEmail)
+            .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "No account found for this email. Please register first."));
+
+        if ("ADMIN".equalsIgnoreCase(user.getRole())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Administrators must sign in via the Admin Portal with password.");
+        }
+
+        if (!user.isActive()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Your account has been deactivated. Contact customer support.");
+        }
+
+        String otp = otpService.issueOtp(
+            normalizedEmail,
+            OtpService.PURPOSE_LOGIN_OTP,
+            null,
+            true
+        );
+
+        String html = emailTemplateService.buildAccountVerificationOtpEmail(
+            user.getFullName(),
+            otp,
+            otpService.getExpirationMinutes()
+        );
+        boolean sent = emailService.sendHtmlEmail(
+            normalizedEmail,
+            "Your Glow Beauty Sign-In OTP",
+            html
+        );
+
+        String msg = sent
+            ? "A 6-digit sign-in OTP has been sent to " + normalizedEmail + "."
+            : "Sign-in OTP generated for " + normalizedEmail + ". Configure SMTP credentials in .env to deliver emails.";
+
+        return new OtpStatusResponse(true, normalizedEmail, otpService.getResendCooldownSeconds(), msg);
+    }
+
+    @Transactional
+    public AuthResponse verifyLoginOtp(VerifyOtpRequest request) {
+        String normalizedEmail = request.email().trim().toLowerCase();
+        User user = userRepository.findByEmailIgnoreCase(normalizedEmail)
+            .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "No account found for this email."));
+
+        if ("ADMIN".equalsIgnoreCase(user.getRole())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Administrators must sign in via the Admin Portal with password.");
+        }
+
+        if (!user.isActive()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Your account has been deactivated. Contact customer support.");
+        }
+
+        otpService.verifyOtp(normalizedEmail, OtpService.PURPOSE_LOGIN_OTP, null, request.otp());
+
+        if (!user.isEmailVerified()) {
+            user.setEmailVerified(true);
+            user.setVerifiedAt(Instant.now());
+            user = userRepository.save(user);
+        }
+
+        String token = tokenService.generateToken(user);
+        return new AuthResponse(
+            token,
+            toProfile(user),
+            "Welcome back, " + user.getFullName() + "!"
+        );
+    }
+
     public AuthResponse adminLogin(LoginRequest request) {
         String normalizedEmail = request.email().trim().toLowerCase();
         User user = userRepository.findByEmailIgnoreCase(normalizedEmail)

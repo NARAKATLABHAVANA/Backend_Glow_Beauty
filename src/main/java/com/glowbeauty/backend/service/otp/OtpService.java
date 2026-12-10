@@ -25,6 +25,7 @@ import java.util.Optional;
 public class OtpService {
 
     public static final String PURPOSE_ACCOUNT_VERIFICATION = "ACCOUNT_VERIFICATION";
+    public static final String PURPOSE_LOGIN_OTP = "LOGIN_OTP";
     public static final String PURPOSE_ORDER_CONFIRMATION = "ORDER_CONFIRMATION";
 
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();

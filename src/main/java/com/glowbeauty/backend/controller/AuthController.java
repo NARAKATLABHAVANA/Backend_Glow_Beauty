@@ -39,6 +39,16 @@ public class AuthController {
         return ResponseEntity.ok(authService.login(request));
     }
 
+    @PostMapping("/login-otp/request")
+    public ResponseEntity<OtpStatusResponse> requestLoginOtp(@Valid @RequestBody ResendOtpRequest request) {
+        return ResponseEntity.ok(authService.requestLoginOtp(request));
+    }
+
+    @PostMapping("/login-otp/verify")
+    public ResponseEntity<AuthResponse> verifyLoginOtp(@Valid @RequestBody VerifyOtpRequest request) {
+        return ResponseEntity.ok(authService.verifyLoginOtp(request));
+    }
+
     @PostMapping("/admin/login")
     public ResponseEntity<AuthResponse> adminLogin(@Valid @RequestBody LoginRequest request) {
         return ResponseEntity.ok(authService.adminLogin(request));

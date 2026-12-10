@@ -376,6 +376,79 @@ class GlowBeautyIntegrationTests {
         }
     }
 
+    @Test
+    void separateEmailOtpLoginWorksWithoutBreakingPasswordLogin() throws Exception {
+        // Register and verify customer account first
+        mockMvc.perform(post("/api/auth/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                      "fullName": "Neha Kapoor",
+                      "email": "neha@glowtest.com",
+                      "phone": "9812345670",
+                      "password": "pass1234",
+                      "confirmPassword": "pass1234"
+                    }
+                    """))
+            .andExpect(status().isCreated());
+
+        ArgumentCaptor<String> regCap = ArgumentCaptor.forClass(String.class);
+        verify(emailService).sendHtmlEmail(eq("neha@glowtest.com"), anyString(), regCap.capture());
+        String regOtp = extractOtpFromHtml(regCap.getValue());
+
+        mockMvc.perform(post("/api/auth/verify-otp")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"neha@glowtest.com\",\"otp\":\"" + regOtp + "\"}"))
+            .andExpect(status().isOk());
+
+        // 1. Unknown email OTP login request -> 404
+        mockMvc.perform(post("/api/auth/login-otp/request")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"nobody@glowtest.com\"}"))
+            .andExpect(status().isNotFound());
+
+        // 2. Admin account cannot bypass password via customer OTP login -> 403
+        mockMvc.perform(post("/api/auth/login-otp/request")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"admin@glowtest.com\"}"))
+            .andExpect(status().isForbidden());
+
+        // 3. Valid customer OTP login request -> sends 6-digit OTP
+        reset(emailService);
+        when(emailService.sendHtmlEmail(anyString(), anyString(), anyString())).thenReturn(true);
+
+        mockMvc.perform(post("/api/auth/login-otp/request")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"neha@glowtest.com\"}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.email").value("neha@glowtest.com"));
+
+        ArgumentCaptor<String> loginOtpCap = ArgumentCaptor.forClass(String.class);
+        verify(emailService).sendHtmlEmail(eq("neha@glowtest.com"), anyString(), loginOtpCap.capture());
+        String loginOtp = extractOtpFromHtml(loginOtpCap.getValue());
+
+        // 4. Verify login OTP issues valid customer JWT
+        MvcResult otpLoginRes = mockMvc.perform(post("/api/auth/login-otp/verify")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"neha@glowtest.com\",\"otp\":\"" + loginOtp + "\"}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.token", not(emptyString())))
+            .andExpect(jsonPath("$.user.email").value("neha@glowtest.com"))
+            .andReturn();
+
+        String token = objectMapper.readTree(otpLoginRes.getResponse().getContentAsString()).get("token").asText();
+        mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.email").value("neha@glowtest.com"));
+
+        // 5. Password login still works independently
+        mockMvc.perform(post("/api/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"neha@glowtest.com\",\"password\":\"pass1234\"}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.token", not(emptyString())));
+    }
+
     private String extractOtpFromHtml(String html) {
         Matcher m = Pattern.compile(">(\\d{6})<").matcher(html);
         assertTrue(m.find(), "Expected 6-digit OTP in email HTML");
