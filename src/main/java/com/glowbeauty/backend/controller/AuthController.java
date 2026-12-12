@@ -24,29 +24,9 @@ public class AuthController {
         return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(request));
     }
 
-    @PostMapping("/verify-otp")
-    public ResponseEntity<AuthResponse> verifyOtp(@Valid @RequestBody VerifyOtpRequest request) {
-        return ResponseEntity.ok(authService.verifyRegistrationOtp(request));
-    }
-
-    @PostMapping("/resend-otp")
-    public ResponseEntity<OtpStatusResponse> resendOtp(@Valid @RequestBody ResendOtpRequest request) {
-        return ResponseEntity.ok(authService.resendRegistrationOtp(request));
-    }
-
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
         return ResponseEntity.ok(authService.login(request));
-    }
-
-    @PostMapping("/login-otp/request")
-    public ResponseEntity<OtpStatusResponse> requestLoginOtp(@Valid @RequestBody ResendOtpRequest request) {
-        return ResponseEntity.ok(authService.requestLoginOtp(request));
-    }
-
-    @PostMapping("/login-otp/verify")
-    public ResponseEntity<AuthResponse> verifyLoginOtp(@Valid @RequestBody VerifyOtpRequest request) {
-        return ResponseEntity.ok(authService.verifyLoginOtp(request));
     }
 
     @PostMapping("/admin/login")

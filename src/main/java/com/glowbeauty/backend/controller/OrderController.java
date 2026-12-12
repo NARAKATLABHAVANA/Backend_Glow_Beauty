@@ -1,7 +1,7 @@
 package com.glowbeauty.backend.controller;
 
-import com.glowbeauty.backend.dto.AuthDtos.OtpStatusResponse;
-import com.glowbeauty.backend.dto.OrderDtos.*;
+import com.glowbeauty.backend.dto.OrderDtos.CheckoutRequest;
+import com.glowbeauty.backend.dto.OrderDtos.OrderResponse;
 import com.glowbeauty.backend.service.OrderService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -28,25 +28,6 @@ public class OrderController {
     ) {
         Long userId = (Long) authentication.getPrincipal();
         return ResponseEntity.status(HttpStatus.CREATED).body(orderService.checkout(userId, request));
-    }
-
-    @PostMapping("/{orderId}/verify-otp")
-    public ResponseEntity<OrderResponse> verifyOrderOtp(
-        Authentication authentication,
-        @PathVariable Long orderId,
-        @Valid @RequestBody VerifyOrderOtpRequest request
-    ) {
-        Long userId = (Long) authentication.getPrincipal();
-        return ResponseEntity.ok(orderService.verifyOrderOtp(userId, orderId, request.otp()));
-    }
-
-    @PostMapping("/{orderId}/resend-otp")
-    public ResponseEntity<OtpStatusResponse> resendOrderOtp(
-        Authentication authentication,
-        @PathVariable Long orderId
-    ) {
-        Long userId = (Long) authentication.getPrincipal();
-        return ResponseEntity.ok(orderService.resendOrderOtp(userId, orderId));
     }
 
     @GetMapping

@@ -1,7 +1,6 @@
 package com.glowbeauty.backend.service;
 
 import com.glowbeauty.backend.dto.AdminDtos.CouponValidationResponse;
-import com.glowbeauty.backend.dto.AuthDtos.OtpStatusResponse;
 import com.glowbeauty.backend.dto.OrderDtos.*;
 import com.glowbeauty.backend.entity.Address;
 import com.glowbeauty.backend.entity.CartItem;
@@ -13,10 +12,7 @@ import com.glowbeauty.backend.exception.ApiException;
 import com.glowbeauty.backend.repository.CartItemRepository;
 import com.glowbeauty.backend.repository.CustomerOrderRepository;
 import com.glowbeauty.backend.repository.ProductRepository;
-import com.glowbeauty.backend.service.email.EmailService;
-import com.glowbeauty.backend.service.email.EmailTemplateService;
 import com.glowbeauty.backend.service.notifications.OrderNotificationService;
-import com.glowbeauty.backend.service.otp.OtpService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,7 +22,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Handles checkout order creation, coupon discounts, Order OTP confirmation,
+ * Handles checkout order creation, coupon discounts,
  * status history tracking, and automatic deduplicated email notifications.
  */
 @Service
@@ -41,9 +37,6 @@ public class OrderService {
     private final AuthService authService;
     private final AddressService addressService;
     private final CouponService couponService;
-    private final OtpService otpService;
-    private final EmailService emailService;
-    private final EmailTemplateService emailTemplateService;
     private final OrderNotificationService orderNotificationService;
 
     public OrderService(
@@ -53,9 +46,6 @@ public class OrderService {
         AuthService authService,
         AddressService addressService,
         CouponService couponService,
-        OtpService otpService,
-        EmailService emailService,
-        EmailTemplateService emailTemplateService,
         OrderNotificationService orderNotificationService
     ) {
         this.orderRepository = orderRepository;
@@ -64,9 +54,6 @@ public class OrderService {
         this.authService = authService;
         this.addressService = addressService;
         this.couponService = couponService;
-        this.otpService = otpService;
-        this.emailService = emailService;
-        this.emailTemplateService = emailTemplateService;
         this.orderNotificationService = orderNotificationService;
     }
 
@@ -79,13 +66,11 @@ public class OrderService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Your shopping bag is empty.");
         }
 
-        boolean requireOtp = request.requireOtp() == null || Boolean.TRUE.equals(request.requireOtp());
-
         CustomerOrder order = new CustomerOrder();
         order.setUser(user);
         order.setOrderNumber("GLW-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
-        order.setStatus(requireOtp ? "PENDING_OTP" : "CONFIRMED");
-        order.setPaymentStatus(requireOtp ? "PENDING" : "PAID");
+        order.setStatus("CONFIRMED");
+        order.setPaymentStatus("PAID");
 
         if (request.addressId() != null) {
             Address savedAddress = addressService.getOwnedAddress(userId, request.addressId());
@@ -157,98 +142,15 @@ public class OrderService {
         order.setSavingsAmount(savings);
         order.addStatusHistory(
             order.getStatus(),
-            requireOtp ? "Order created; awaiting email OTP confirmation." : "Order confirmed.",
+            "Order confirmed.",
             user.getEmail()
         );
 
         CustomerOrder saved = orderRepository.save(order);
         cartItemRepository.deleteByUserId(userId);
-
-        if (requireOtp) {
-            String otp = otpService.issueOtp(
-                user.getEmail(),
-                OtpService.PURPOSE_ORDER_CONFIRMATION,
-                saved.getOrderNumber(),
-                false
-            );
-            String html = emailTemplateService.buildOrderOtpEmail(
-                user.getFullName(),
-                saved.getOrderNumber(),
-                otp,
-                saved.getTotalAmount(),
-                otpService.getExpirationMinutes()
-            );
-            emailService.sendHtmlEmail(
-                user.getEmail(),
-                "Confirm your Glow Beauty order #" + saved.getOrderNumber() + " (OTP)",
-                html
-            );
-        } else {
-            orderNotificationService.notifyOrderStatusChanged(saved);
-        }
-
-        return toResponse(saved);
-    }
-
-    @Transactional
-    public OrderResponse verifyOrderOtp(Long userId, Long orderId, String otpCode) {
-        User user = authService.getUserEntity(userId);
-        CustomerOrder order = orderRepository.findByIdAndUserId(orderId, userId)
-            .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Order not found."));
-
-        if (!"PENDING_OTP".equalsIgnoreCase(order.getStatus())) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "This order is already verified (" + order.getStatus() + ").");
-        }
-
-        otpService.verifyOtp(
-            user.getEmail(),
-            OtpService.PURPOSE_ORDER_CONFIRMATION,
-            order.getOrderNumber(),
-            otpCode
-        );
-
-        order.setStatus("CONFIRMED");
-        order.setPaymentStatus("PAID");
-        order.addStatusHistory("CONFIRMED", "Customer verified order via email OTP.", user.getEmail());
-        CustomerOrder saved = orderRepository.save(order);
-
         orderNotificationService.notifyOrderStatusChanged(saved);
+
         return toResponse(saved);
-    }
-
-    @Transactional
-    public OtpStatusResponse resendOrderOtp(Long userId, Long orderId) {
-        User user = authService.getUserEntity(userId);
-        CustomerOrder order = orderRepository.findByIdAndUserId(orderId, userId)
-            .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Order not found."));
-
-        if (!"PENDING_OTP".equalsIgnoreCase(order.getStatus())) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Order is already verified.");
-        }
-
-        String otp = otpService.issueOtp(
-            user.getEmail(),
-            OtpService.PURPOSE_ORDER_CONFIRMATION,
-            order.getOrderNumber(),
-            true
-        );
-        String html = emailTemplateService.buildOrderOtpEmail(
-            user.getFullName(),
-            order.getOrderNumber(),
-            otp,
-            order.getTotalAmount(),
-            otpService.getExpirationMinutes()
-        );
-        boolean sent = emailService.sendHtmlEmail(
-            user.getEmail(),
-            "Order Confirmation OTP #" + order.getOrderNumber(),
-            html
-        );
-
-        String msg = sent
-            ? "A new order confirmation OTP has been sent to " + user.getEmail() + "."
-            : "New order OTP generated. Configure SMTP in .env to send emails.";
-        return new OtpStatusResponse(true, user.getEmail(), otpService.getResendCooldownSeconds(), msg);
     }
 
     public List<OrderResponse> getOrdersForUser(Long userId) {

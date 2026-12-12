@@ -65,12 +65,8 @@ public class SecurityConfig {
                 .requestMatchers("/api/location/**").permitAll()
                 .requestMatchers(
                     "/api/auth/login",
-                    "/api/auth/login-otp/request",
-                    "/api/auth/login-otp/verify",
                     "/api/auth/admin/login",
                     "/api/auth/register",
-                    "/api/auth/verify-otp",
-                    "/api/auth/resend-otp",
                     "/api/auth/forgot-password",
                     "/api/auth/reset-password"
                 ).permitAll()
